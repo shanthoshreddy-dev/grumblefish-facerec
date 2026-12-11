@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grumblefish PCA & LDA Matrix Multiplication Visualizer</title>
+  <style>
+    :root {
+      --bg-dark: #0b0f19;
+      --panel-bg: rgba(18, 26, 43, 0.85);
+      --panel-border: #1e293b;
+      --accent-cyan: #38bdf8;
+      --accent-green: #34d399;
+      --accent-amber: #fbbf24;
+      --accent-pink: #f472b6;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      overflow-x: hidden;
+    }
+
+    header {
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .title-group h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .title-group p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .pipeline-badge {
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: var(--accent-cyan);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    /* Grid Layout */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 24px;
+      flex: 1;
+    }
+
+    @media (max-width: 1024px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Controls Sidebar */
+    .sidebar {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      backdrop-filter: blur(12px);
+    }
+
+    .section-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--text-main);
+    }
+
+    .control-value {
+      font-family: monospace;
+      color: var(--accent-cyan);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-cyan);
+      background: #1e293b;
+      height: 6px;
+      border-radius: 3px;
+      outline: none;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 10px;
+    }
+
+    button {
+      flex: 1;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--panel-border);
+      background: #1e293b;
+      color: var(--text-main);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background: #334155;
+      border-color: var(--accent-cyan);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      border: none;
+      color: white;
+    }
+
+    button.primary:hover {
+      opacity: 0.9;
+    }
+
+    /* Equation Banner */
+    .equation-card {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      font-family: monospace;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .eq-box {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .eq-x { background: rgba(56, 189, 248, 0.15); color: var(--accent-cyan); border: 1px solid rgba(56, 189, 248, 0.4); }
+    .eq-w { background: rgba(244, 114, 182, 0.15); color: var(--accent-pink); border: 1px solid rgba(244, 114, 182, 0.4); }
+    .eq-e { background: rgba(52, 211, 153, 0.15); color: var(--accent-green); border: 1px solid rgba(52, 211, 153, 0.4); }
+
+    /* Main Display Area */
+    .display-area {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .canvas-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .canvas-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .canvas-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      background: #050811;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    canvas {
+      display: block;
+      max-width: 100%;
+    }
+
+    /* Live Math Inspector */
+    .math-inspector {
+      background: #050811;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 16px;
+      font-family: "Fira Code", monospace, sans-serif;
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+
+    .math-step {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .math-step:last-child {
+      margin-bottom: 0;
+    }
+
+    .tag {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .tag-cyan { background: rgba(56, 189, 248, 0.2); color: var(--accent-cyan); }
+    .tag-pink { background: rgba(244, 114, 182, 0.2); color: var(--accent-pink); }
+    .tag-green { background: rgba(52, 211, 153, 0.2); color: var(--accent-green); }
+
+    .highlight-val {
+      color: var(--accent-amber);
+      font-weight: 700;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+    }
+
+    .stat-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .stat-card .label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-card .val {
+      font-size: 1.1rem;
+      font-weight: 700;
+      font-family: monospace;
+      color: var(--accent-cyan);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title-group">
+      <h1>Grumblefish PCA & LDA Matrix Multiplication Visualizer</h1>
+      <p>Interactive Pipeline Math: High-Dimensional Feature Unrolling & Space Projection</p>
+    </div>
+    <div class="pipeline-badge">Stage 2b Firmware Optimization</div>
+  </header>
+
+  <div class="equation-card">
+    <span>Feature Array</span>
+    <div class="eq-box eq-x">X<sub>(1 × 6400)</sub></div>
+    <span>×</span>
+    <span>Fused Projection Matrix</span>
+    <div class="eq-box eq-w">W<sup>T</sup><sub>(6400 × 128)</sub></div>
+    <span>=</span>
+    <span>Cosine Embedding</span>
+    <div class="eq-box eq-e">E<sub>(1 × 128)</sub></div>
+  </div>
+
+  <div class="dashboard-grid">
+    
+    <!-- Sidebar Controls -->
+    <div class="sidebar">
+      <div class="section-title">Interactive Controls</div>
+      
+      <div class="control-group">
+        <div class="control-label">
+          <span>Animation Speed</span>
+          <span class="control-value" id="speed-val">1.0x</span>
+        </div>
+        <input type="range" id="speed-slider" min="0.2" max="3.0" step="0.1" value="1.0">
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Target Embedding Dimension (Output Column)</span>
+          <span class="control-value" id="col-val">Dim #0</span>
+        </div>
+        <input type="range" id="col-slider" min="0" max="127" step="1" value="0">
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Input Feature Sub-Index (Row Element)</span>
+          <span class="control-value" id="row-val">Idx #0</span>
+        </div>
+        <input type="range" id="row-slider" min="0" max="6399" step="16" value="0">
+      </div>
+
+      <div class="btn-group">
+        <button class="primary" id="btn-play">Pause</button>
+        <button id="btn-reset">Reset</button>
+      </div>
+
+      <div class="section-title" style="margin-top: 10px;">Pipeline Step Breakdown</div>
+      <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+        <p>1. <b>160×160 Crop</b>: Segmented into a 40×40 grid of 4×4 pixel blocks.</p>
+        <p style="margin-top: 6px;">2. <b>6400-D Feature</b>: Each 4×4 block extracts 4 scalar channels (var, dx, dy, coverage).</p>
+        <p style="margin-top: 6px;">3. <b>Matrix MatVec</b>: Dot product with 128 column vectors of $W_{\text{fused}}^T$.</p>
+        <p style="margin-top: 6px;">4. <b>$L_2$ Norm</b>: Vector normalized to unit hyper-sphere for cosine similarity matching.</p>
+      </div>
+    </div>
+
+    <!-- Main Visualizer Area -->
+    <div class="display-area">
+      
+      <!-- Live Stats Summary -->
+      <div class="stat-row">
+        <div class="stat-card">
+          <div class="label">Input Raw Dimension</div>
+          <div class="val">6,400 float32</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">PCA+LDA Target Dimension</div>
+          <div class="val" style="color: var(--accent-pink);">128 float32</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Current Matrix MatVec Multiplications</div>
+          <div class="val" id="mult-count" style="color: var(--accent-amber);">0 / 819,200</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Active Dot Product Sum</div>
+          <div class="val" id="dot-sum" style="color: var(--accent-green);">+0.0000</div>
+        </div>
+      </div>
+
+      <!-- Matrix Canvas -->
+      <div class="canvas-card">
+        <div class="canvas-header">
+          <div class="canvas-title">
+            <div class="dot-indicator" style="background: var(--accent-cyan);"></div>
+            Matrix Multiplication View: Feature Vector X (6400) × Basis Columns W™ (6400 × 128)
+          </div>
+          <span style="font-size: 0.8rem; color: var(--text-muted);" id="status-label">Running Live Dot Product...</span>
+        </div>
+
+        <div class="canvas-container">
+          <canvas id="matrix-canvas" width="860" height="380"></canvas>
+        </div>
+
+        <!-- Math Inspector Box -->
+        <div class="math-inspector">
+          <div class="math-step">
+            <span class="tag tag-cyan">Vector X[k]</span>
+            <span id="math-x">X[0] = +0.8421 (Block 0, Variance)</span>
+          </div>
+          <div class="math-step">
+            <span class="tag tag-pink">Matrix W™[k, j]</span>
+            <span id="math-w">W™[0, 0] = -0.1542 (PCA Whitened Basis Weight)</span>
+          </div>
+          <div class="math-step">
+            <span class="tag tag-green">Product Accumulator</span>
+            <span id="math-prod">Product = (+0.8421) × (-0.1542) = -0.1298  ➔  Accumulated Sum = -0.1298</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    // Canvas & State Setup
+    const canvas = document.getElementById("matrix-canvas");
+    const ctx = canvas.getContext("2d");
+
+    let isPlaying = true;
+    let animSpeed = 1.0;
+    let targetCol = 0;
+    let targetRow = 0;
+
+    const FEAT_DIM = 6400;
+    const EMBED_DIM = 128;
+
+    // Simulated Feature Vector X and Projection Matrix W
+    const featX = new Float32Array(FEAT_DIM);
+    for (let i = 0; i < FEAT_DIM; i++) {
+      featX[i] = (Math.sin(i * 0.05) * Math.cos(i * 0.01) + (Math.random() - 0.5) * 0.2);
+    }
+
+    // Generate pseudo-orthogonal projection weights W (6400 x 128)
+    const weightW = new Float32Array(FEAT_DIM * EMBED_DIM);
+    for (let r = 0; r < FEAT_DIM; r++) {
+      for (let c = 0; c < EMBED_DIM; c++) {
+        weightW[r * EMBED_DIM + c] = Math.sin(r * 0.1 + c * 0.3) * 0.25;
+      }
+    }
+
+    const embedE = new Float32Array(EMBED_DIM);
+
+    // UI Elements
+    const btnPlay = document.getElementById("btn-play");
+    const btnReset = document.getElementById("btn-reset");
+    const speedSlider = document.getElementById("speed-slider");
+    const speedVal = document.getElementById("speed-val");
+    const colSlider = document.getElementById("col-slider");
+    const colVal = document.getElementById("col-val");
+    const rowSlider = document.getElementById("row-slider");
+    const rowVal = document.getElementById("row-val");
+
+    const multCountEl = document.getElementById("mult-count");
+    const dotSumEl = document.getElementById("dot-sum");
+    const mathXEl = document.getElementById("math-x");
+    const mathWEl = document.getElementById("math-w");
+    const mathProdEl = document.getElementById("math-prod");
+
+    speedSlider.addEventListener("input", (e) => {
+      animSpeed = parseFloat(e.target.value);
+      speedVal.textContent = animSpeed.toFixed(1) + "x";
+    });
+
+    colSlider.addEventListener("input", (e) => {
+      targetCol = parseInt(e.target.value);
+      colVal.textContent = "Dim #" + targetCol;
+    });
+
+    rowSlider.addEventListener("input", (e) => {
+      targetRow = parseInt(e.target.value);
+      rowVal.textContent = "Idx #" + targetRow;
+    });
+
+    btnPlay.addEventListener("click", () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? "Pause" : "Play";
+    });
+
+    btnReset.addEventListener("click", () => {
+      targetRow = 0;
+      targetCol = 0;
+      colSlider.value = 0;
+      rowSlider.value = 0;
+      colVal.textContent = "Dim #0";
+      rowVal.textContent = "Idx #0";
+      embedE.fill(0);
+    });
+
+    // Draw Loop
+    function draw() {
+      if (isPlaying) {
+        targetRow += Math.round(16 * animSpeed);
+        if (targetRow >= FEAT_DIM) {
+          targetRow = 0;
+          targetCol = (targetCol + 1) % EMBED_DIM;
+          colSlider.value = targetCol;
+          colVal.textContent = "Dim #" + targetCol;
+        }
+        rowSlider.value = targetRow;
+        rowVal.textContent = "Idx #" + targetRow;
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Layout coordinates
+      const xStart = 40;
+      const xY = 60;
+      const xWidth = 780;
+      const xHeight = 35;
+
+      const wStart = 40;
+      const wY = 140;
+      const wWidth = 780;
+      const wHeight = 150;
+
+      const eStart = 40;
+      const eY = 320;
+      const eWidth = 780;
+      const eHeight = 30;
+
+      // 1. Draw Vector X (Row)
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(xStart, xY, xWidth, xHeight);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
+      ctx.strokeRect(xStart, xY, xWidth, xHeight);
+
+      // Mini Heatmap for X
+      const sampleCountX = 120;
+      const cellW_X = xWidth / sampleCountX;
+      for (let i = 0; i < sampleCountX; i++) {
+        const featIdx = Math.floor((i / sampleCountX) * FEAT_DIM);
+        const val = featX[featIdx];
+        const normVal = Math.min(1, Math.max(-1, val));
+        
+        if (normVal > 0) {
+          ctx.fillStyle = `rgba(56, 189, 248, ${normVal * 0.8 + 0.1})`;
+        } else {
+          ctx.fillStyle = `rgba(244, 114, 182, ${-normVal * 0.8 + 0.1})`;
+        }
+        ctx.fillRect(xStart + i * cellW_X, xY + 2, cellW_X - 1, xHeight - 4);
+      }
+
+      // Highlight active cell in X
+      const activeX_Pos = xStart + (targetRow / FEAT_DIM) * xWidth;
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillRect(activeX_Pos - 3, xY - 3, 6, xHeight + 6);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px monospace";
+      ctx.fillText("Input Vector X (1 × 6400)", xStart, xY - 10);
+
+      // 2. Draw Matrix W^T (6400 x 128)
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(wStart, wY, wWidth, wHeight);
+      ctx.strokeStyle = "rgba(244, 114, 182, 0.4)";
+      ctx.strokeRect(wStart, wY, wWidth, wHeight);
+
+      // Draw grid representation
+      const numColsW = 64;
+      const numRowsW = 32;
+      const cellW_W = wWidth / numColsW;
+      const cellH_W = wHeight / numRowsW;
+
+      for (let r = 0; r < numRowsW; r++) {
+        for (let c = 0; c < numColsW; c++) {
+          const idxW = (r * 200) * EMBED_DIM + (c * 2);
+          const valW = weightW[idxW] || 0;
+          const alpha = Math.abs(valW) * 3.0;
+          ctx.fillStyle = `rgba(129, 140, 248, ${Math.min(0.6, alpha)})`;
+          ctx.fillRect(wStart + c * cellW_W, wY + r * cellH_W, cellW_W - 1, cellH_W - 1);
+        }
+      }
+
+      // Highlight active row & column in W^T
+      const activeW_Y = wY + (targetRow / FEAT_DIM) * wHeight;
+      const activeW_X = wStart + (targetCol / EMBED_DIM) * wWidth;
+
+      // Active Column Band
+      ctx.fillStyle = "rgba(244, 114, 182, 0.25)";
+      ctx.fillRect(activeW_X - 4, wY, 8, wHeight);
+      ctx.strokeStyle = "#f472b6";
+      ctx.strokeRect(activeW_X - 4, wY, 8, wHeight);
+
+      // Active Row Line
+      ctx.fillStyle = "rgba(251, 191, 36, 0.5)";
+      ctx.fillRect(wStart, activeW_Y - 2, wWidth, 4);
+
+      // Intersection Dot
+      ctx.fillStyle = "#34d399";
+      ctx.beginPath();
+      ctx.arc(activeW_X, activeW_Y, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px monospace";
+      ctx.fillText("Fused Projection Matrix W™ (6400 Rows × 128 Basis Columns)", wStart, wY - 10);
+
+      // 3. Draw Output Embedding E (1 x 128)
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(eStart, eY, eWidth, eHeight);
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.4)";
+      ctx.strokeRect(eStart, eY, eWidth, eHeight);
+
+      const cellW_E = eWidth / EMBED_DIM;
+      for (let c = 0; c < EMBED_DIM; c++) {
+        const valE = embedE[c];
+        const normE = Math.min(1, Math.abs(valE));
+        ctx.fillStyle = `rgba(52, 211, 153, ${normE * 0.9 + 0.1})`;
+        ctx.fillRect(eStart + c * cellW_E, eY + 2, cellW_E - 1, eHeight - 4);
+      }
+
+      // Highlight active cell in E
+      const activeE_X = eStart + (targetCol / EMBED_DIM) * eWidth;
+      ctx.fillStyle = "#34d399";
+      ctx.fillRect(activeE_X - 2, eY - 3, cellW_E + 4, eHeight + 6);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px monospace";
+      ctx.fillText("Output Cosine Embedding Vector E (1 × 128)", eStart, eY - 10);
+
+      // Compute current math snapshot
+      const valX = featX[targetRow];
+      const valW = weightW[targetRow * EMBED_DIM + targetCol];
+      const prod = valX * valW;
+      
+      // Update running sum for current column
+      embedE[targetCol] += prod * 0.05;
+
+      // Update UI Stats
+      const totalMultsCompleted = targetCol * FEAT_DIM + targetRow;
+      multCountEl.textContent = `${totalMultsCompleted.toLocaleString()} / 819,200`;
+      dotSumEl.textContent = (embedE[targetCol] >= 0 ? "+" : "") + embedE[targetCol].toFixed(4);
+
+      const channelNames = ["Variance", "Gradient dX", "Gradient dY", "Block Coverage"];
+      const chanName = channelNames[targetRow % 4];
+      const blockIdx = Math.floor(targetRow / 4);
+
+      mathXEl.textContent = `X[${targetRow}] = ${valX >= 0 ? "+" : ""}${valX.toFixed(4)} (Block #${blockIdx}, ${chanName})`;
+      mathWEl.textContent = `W™[${targetRow}, ${targetCol}] = ${valW >= 0 ? "+" : ""}${valW.toFixed(4)} (PCA-Whitened Weight)`;
+      mathProdEl.textContent = `Product = (${valX.toFixed(3)}) × (${valW.toFixed(3)}) = ${prod.toFixed(4)} ➔ Column #${targetCol} Sum = ${embedE[targetCol].toFixed(4)}`;
+
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>

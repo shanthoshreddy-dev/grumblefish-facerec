@@ -1,0 +1,56 @@
+# macOS & OS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Secrets & local configuration (never commit credentials)
+.env
+.env.*
+*.pem
+*.key
+GrumblefishFaceRec/secrets.h
+
+# Datasets (CASIA-WebFace, FairFace, UTKFace, RFW, etc.)
+data/
+CASIA-*/
+fairface/
+UTKFace/
+RFW/
+*.rec
+*.idx
+*.lst
+
+# Large optional ONNX weights (download via curl; see README.md)
+training/seg_weights/resnet18.onnx
+
+# Generated training caches, memory-mapped files, and binary weights
+# Keep .gitkeep so the directory structure stays intact
+training/output/*
+!training/output/.gitkeep
+feat_cache/
+_mmap_*.bin
+*.npz
+*.bin
+
+# Archives & temporary bundles
+*.zip
+*.tar.gz
+
+# Arduino / PlatformIO build artifacts
+build/
+.pio/
+*.elf
+*.map
+
+# IDE settings
+.vscode/
+.idea/
